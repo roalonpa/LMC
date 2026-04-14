@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Little Man Computer Simulator</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #1a1d27;
+    --border: #2a2d3a;
+    --accent: #6c63ff;
+    --accent-glow: rgba(108, 99, 255, 0.3);
+    --green: #4ade80;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --orange: #fb923c;
+    --text: #e2e8f0;
+    --dim: #64748b;
+    --highlight: #334155;
+    --cell-active: rgba(108, 99, 255, 0.2);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  header h1 {
+    font-size: 1.2rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  header .subtitle {
+    font-size: 0.78rem;
+    color: var(--dim);
+  }
+
+  /* ── Controls Bar ── */
+  .controls-bar {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    padding: 7px 16px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.82rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+  .btn:hover { border-color: var(--accent); background: var(--cell-active); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  .btn-primary:hover { background: #5b52e0; }
+
+  .btn-danger { border-color: var(--red); color: var(--red); }
+  .btn-danger:hover { background: rgba(248,113,113,0.1); }
+
+  .speed-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    font-size: 0.8rem;
+    color: var(--dim);
+  }
+  .speed-control input[type="range"] {
+    width: 100px;
+    accent-color: var(--accent);
+  }
+
+  .sample-select {
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.82rem;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  /* ── Main Layout ── */
+  .main {
+    display: grid;
+    grid-template-columns: 320px 1fr 260px;
+    grid-template-rows: 1fr;
+    gap: 0;
+    height: calc(100vh - 95px);
+  }
+
+  /* ── Editor Panel ── */
+  .editor-panel {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .panel-header {
+    padding: 10px 16px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--dim);
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+
+  .editor-wrapper {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #editor {
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    border: none;
+    padding: 12px 16px;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 0.85rem;
+    line-height: 1.7;
+    resize: none;
+    outline: none;
+    tab-size: 4;
+  }
+
+  /* ── Center: Memory + CPU Viz ── */
+  .center-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* CPU Visualization */
+  .cpu-viz {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 20px;
+    display: flex;
+    align-items: stretch;
+    gap: 16px;
+    min-height: 130px;
+  }
+
+  .register-box {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+  .register-box.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+
+  .register-box .label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--dim);
+    margin-bottom: 4px;
+  }
+  .register-box .full-name {
+    font-size: 0.6rem;
+    color: var(--dim);
+    margin-bottom: 8px;
+    opacity: 0.7;
+  }
+
+  .register-box .value {
+    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--accent);
+    min-width: 60px;
+    text-align: center;
+  }
+
+  .register-box .decoded {
+    font-size: 0.65rem;
+    color: var(--yellow);
+    margin-top: 6px;
+    min-height: 1em;
+  }
+
+  .arrow-flow {
+    display: flex;
+    align-items: center;
+    color: var(--dim);
+    font-size: 1.2rem;
+  }
+  .arrow-flow.active { color: var(--accent); }
+
+  /* Fetch-Decode-Execute indicator */
+  .fde-indicator {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 90px;
+  }
+
+  .fde-step {
+    padding: 4px 12px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--dim);
+    transition: all 0.3s;
+    width: 100%;
+    text-align: center;
+  }
+  .fde-step.active-fetch { background: rgba(74,222,128,0.15); border-color: var(--green); color: var(--green); }
+  .fde-step.active-decode { background: rgba(251,191,36,0.15); border-color: var(--yellow); color: var(--yellow); }
+  .fde-step.active-execute { background: rgba(248,113,113,0.15); border-color: var(--red); color: var(--red); }
+
+  /* Memory Grid */
+  .memory-section {
+    flex: 1;
+    overflow: auto;
+    padding: 12px 16px;
+  }
+
+  .memory-grid {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 3px;
+  }
+
+  .mem-cell {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px;
+    text-align: center;
+    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    font-size: 0.72rem;
+    transition: all 0.3s;
+    cursor: default;
+    position: relative;
+  }
+
+  .mem-cell .addr {
+    font-size: 0.55rem;
+    color: var(--dim);
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .mem-cell .val {
+    color: var(--text);
+    font-weight: 600;
+    font-size: 0.78rem;
+    display: block;
+    min-height: 1.2em;
+  }
+
+  .mem-cell.pc-here {
+    border-color: var(--green);
+    box-shadow: 0 0 8px rgba(74,222,128,0.3);
+  }
+  .mem-cell.pc-here .addr { color: var(--green); }
+
+  .mem-cell.accessed {
+    border-color: var(--yellow);
+    box-shadow: 0 0 8px rgba(251,191,36,0.3);
+  }
+
+  .mem-cell.modified {
+    border-color: var(--orange);
+    box-shadow: 0 0 8px rgba(251,146,60,0.3);
+    animation: cellPulse 0.5s ease;
+  }
+
+  .mem-cell.has-instruction {
+    background: rgba(108, 99, 255, 0.06);
+  }
+
+  @keyframes cellPulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+    100% { transform: scale(1); }
+  }
+
+  /* ── Right Panel: I/O + Log ── */
+  .right-panel {
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .io-section {
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .io-section label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--dim);
+    margin-bottom: 6px;
+  }
+
+  #inputQueue {
+    width: 100%;
+    padding: 8px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    font-size: 0.82rem;
+    outline: none;
+  }
+  #inputQueue:focus { border-color: var(--accent); }
+  #inputQueue::placeholder { color: var(--dim); }
+
+  .output-display {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    min-height: 60px;
+    max-height: 100px;
+    overflow-y: auto;
+    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    font-size: 0.82rem;
+  }
+
+  .output-val {
+    color: var(--green);
+    animation: fadeIn 0.3s;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateX(-8px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  /* Log */
+  .log-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .log-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 12px;
+    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    font-size: 0.72rem;
+    line-height: 1.6;
+  }
+
+  .log-entry {
+    padding: 2px 0;
+    border-bottom: 1px solid rgba(42,45,58,0.5);
+    animation: fadeIn 0.2s;
+  }
+  .log-entry .step-num { color: var(--dim); }
+  .log-entry .op { color: var(--accent); font-weight: 600; }
+  .log-entry .detail { color: var(--dim); }
+
+  /* Status Bar */
+  .status-bar {
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 6px 16px;
+    font-size: 0.72rem;
+    color: var(--dim);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .status-indicator {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--dim);
+  }
+  .status-dot.ready { background: var(--green); }
+  .status-dot.running { background: var(--yellow); animation: blink 0.8s infinite; }
+  .status-dot.halted { background: var(--red); }
+  .status-dot.error { background: var(--red); }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* Input modal overlay */
+  .input-modal {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .input-modal.show { display: flex; }
+
+  .input-modal-box {
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    padding: 24px;
+    text-align: center;
+    box-shadow: 0 0 40px var(--accent-glow);
+  }
+  .input-modal-box h3 { margin-bottom: 12px; font-size: 1rem; }
+  .input-modal-box input {
+    padding: 10px 16px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 1rem;
+    font-family: 'Cascadia Code', monospace;
+    width: 150px;
+    text-align: center;
+    outline: none;
+  }
+  .input-modal-box input:focus { border-color: var(--accent); }
+  .input-modal-box .btn { margin-top: 12px; display: inline-flex; }
+
+  /* Tooltip */
+  .tooltip {
+    position: fixed;
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.72rem;
+    pointer-events: none;
+    z-index: 50;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    max-width: 200px;
+    display: none;
+  }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .main {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto;
+    }
+    .editor-panel { max-height: 200px; border-right: none; border-bottom: 1px solid var(--border); }
+    .right-panel { border-left: none; border-top: 1px solid var(--border); }
+  }
+
+  /* Instruction reference toggle */
+  .ref-toggle {
+    font-size: 0.78rem;
+    color: var(--accent);
+    cursor: pointer;
+    user-select: none;
+  }
+  .ref-panel {
+    display: none;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    position: absolute;
+    top: 50px;
+    right: 24px;
+    z-index: 60;
+    font-size: 0.75rem;
+    width: 340px;
+    max-height: 400px;
+    overflow-y: auto;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+  }
+  .ref-panel.show { display: block; }
+  .ref-panel table { width: 100%; border-collapse: collapse; }
+  .ref-panel th, .ref-panel td { padding: 4px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+  .ref-panel th { color: var(--accent); font-weight: 600; }
+  .ref-panel td:first-child { font-family: monospace; color: var(--yellow); font-weight: 600; }
+  .ref-panel td:nth-child(2) { font-family: monospace; color: var(--dim); }
+
+  /* Data flow animation */
+  .data-flow {
+    position: absolute;
+    background: var(--accent);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    box-shadow: 0 0 10px var(--accent);
+    pointer-events: none;
+    z-index: 10;
+    opacity: 0;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Little Man Computer</h1>
+    <div class="subtitle">Interactive CPU Simulator &mdash; IB Computer Science</div>
+  </div>
+  <span class="ref-toggle" onclick="toggleRef()">Instruction Reference</span>
+</header>
+
+<div class="ref-panel" id="refPanel">
+  <table>
+    <tr><th>Mnemonic</th><th>Code</th><th>Description</th></tr>
+    <tr><td>INP</td><td>901</td><td>Read input into accumulator</td></tr>
+    <tr><td>OUT</td><td>902</td><td>Output accumulator value</td></tr>
+    <tr><td>ADD</td><td>1xx</td><td>Add value at address xx to accumulator</td></tr>
+    <tr><td>SUB</td><td>2xx</td><td>Subtract value at address xx from accumulator</td></tr>
+    <tr><td>STA</td><td>3xx</td><td>Store accumulator at address xx</td></tr>
+    <tr><td>LDA</td><td>5xx</td><td>Load value from address xx into accumulator</td></tr>
+    <tr><td>BRA</td><td>6xx</td><td>Branch (jump) always to address xx</td></tr>
+    <tr><td>BRZ</td><td>7xx</td><td>Branch to xx if accumulator = 0</td></tr>
+    <tr><td>BRP</td><td>8xx</td><td>Branch to xx if accumulator &ge; 0</td></tr>
+    <tr><td>HLT</td><td>000</td><td>Halt the program</td></tr>
+    <tr><td>DAT</td><td>&mdash;</td><td>Define a data value (e.g. DAT 5)</td></tr>
+  </table>
+  <p style="margin-top:10px; color:var(--dim)">
+    Labels: Use a word before an instruction to mark an address.<br>
+    Example: <code style="color:var(--yellow)">loop ADD count</code>
+  </p>
+</div>
+
+<div class="controls-bar">
+  <button class="btn btn-primary" id="btnAssemble" onclick="assemble()">Assemble</button>
+  <button class="btn" id="btnStep" onclick="step()" disabled>Step</button>
+  <button class="btn" id="btnRun" onclick="run()" disabled>Run</button>
+  <button class="btn" id="btnPause" onclick="pause()" disabled>Pause</button>
+  <button class="btn btn-danger" id="btnReset" onclick="reset()">Reset</button>
+
+  <select class="sample-select" onchange="loadSample(this.value)">
+    <option value="">Load Example...</option>
+    <option value="add">Add Two Numbers</option>
+    <option value="countdown">Countdown</option>
+    <option value="multiply">Multiply</option>
+    <option value="max">Find Maximum</option>
+    <option value="fibonacci">Fibonacci Sequence</option>
+    <option value="square">Square a Number</option>
+  </select>
+
+  <div class="speed-control">
+    <span>Speed:</span>
+    <input type="range" id="speedSlider" min="1" max="100" value="10">
+    <span id="speedLabel">8s</span>
+  </div>
+</div>
+
+<div class="main">
+  <!-- Editor Panel -->
+  <div class="editor-panel">
+    <div class="panel-header">Assembly Editor</div>
+    <div class="editor-wrapper">
+      <textarea id="editor" spellcheck="false" placeholder="Write your LMC assembly here...
+
+Example — Add two numbers:
+  INP
+  STA first
+  INP
+  ADD first
+  OUT
+  HLT
+first DAT 0"></textarea>
+    </div>
+  </div>
+
+  <!-- Center Panel -->
+  <div class="center-panel">
+    <!-- CPU Visualization -->
+    <div class="cpu-viz">
+      <div class="fde-indicator">
+        <div class="fde-step" id="fdeFetch">Fetch</div>
+        <div class="fde-step" id="fdeDecode">Decode</div>
+        <div class="fde-step" id="fdeExecute">Execute</div>
+      </div>
+
+      <div class="register-box" id="regPC">
+        <div class="label">PC</div>
+        <div class="full-name">Program Counter</div>
+        <div class="value" id="pcValue">00</div>
+        <div class="decoded" id="pcDecoded"></div>
+      </div>
+
+      <div class="arrow-flow" id="arrow1">&rarr;</div>
+
+      <div class="register-box" id="regIR">
+        <div class="label">IR</div>
+        <div class="full-name">Instruction Register</div>
+        <div class="value" id="irValue">000</div>
+        <div class="decoded" id="irDecoded"></div>
+      </div>
+
+      <div class="arrow-flow" id="arrow2">&rarr;</div>
+
+      <div class="register-box" id="regACC">
+        <div class="label">ACC</div>
+        <div class="full-name">Accumulator</div>
+        <div class="value" id="accValue">000</div>
+        <div class="decoded" id="accDecoded"></div>
+      </div>
+    </div>
+
+    <!-- Plain English Box -->
+    <div id="explainBox" style="
+      margin: 0;
+      padding: 14px 20px;
+      background: #12151f;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    ">
+      <span id="explainIcon" style="font-size: 1.4rem; line-height: 1.3; flex-shrink: 0;">💡</span>
+      <div>
+        <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); margin-bottom: 4px;">What's happening?</div>
+        <div id="explainText" style="font-size: 0.88rem; color: var(--text); line-height: 1.6;">
+          Press <strong>Assemble</strong> to load your program into memory, then use <strong>Step</strong> to run it one instruction at a time.
+        </div>
+      </div>
+    </div>
+
+    <!-- Memory Grid -->
+    <div class="memory-section">
+      <div class="panel-header" style="margin: -12px -16px 12px -16px; padding: 10px 16px;">Memory &mdash; 100 Mailboxes</div>
+      <div class="memory-grid" id="memoryGrid"></div>
+    </div>
+  </div>
+
+  <!-- Right Panel -->
+  <div class="right-panel">
+    <div class="io-section">
+      <label>Input Queue</label>
+      <input type="text" id="inputQueue" placeholder="e.g. 5, 3, 12">
+    </div>
+    <div class="io-section">
+      <label>Output</label>
+      <div class="output-display" id="outputDisplay"></div>
+    </div>
+    <div class="log-section">
+      <div class="panel-header">Execution Log</div>
+      <div class="log-content" id="logContent"></div>
+    </div>
+  </div>
+</div>
+
+<div class="status-bar">
+  <div class="status-indicator">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">Ready — write code and press Assemble</span>
+  </div>
+  <span id="stepCount">Steps: 0</span>
+</div>
+
+<!-- Input Modal -->
+<div class="input-modal" id="inputModal">
+  <div class="input-modal-box">
+    <h3>Input Required</h3>
+    <p style="color:var(--dim); font-size:0.82rem; margin-bottom:12px;">The program is asking for a number (−999 to 999)</p>
+    <input type="number" id="modalInput" min="-999" max="999" autofocus>
+    <br>
+    <button class="btn btn-primary" onclick="submitInput()">Submit</button>
+  </div>
+</div>
+
+<!-- Tooltip -->
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+// ═══════════════════════════════════════════
+//  LMC Simulator Engine
+// ═══════════════════════════════════════════
+
+const MEMORY_SIZE = 100;
+const MAX_VAL = 999;
+const MIN_VAL = -999;
+
+// State
+let memory = new Array(MEMORY_SIZE).fill(0);
+let acc = 0;
+let pc = 0;
+let ir = 0;
+let negFlag = false;
+let halted = true;
+let running = false;
+let runTimer = null;
+let stepCounter = 0;
+let inputQueue = [];
+let inputResolve = null;
+let assembledLength = 0;
+
+// Phase tracking for sub-step mode
+// 'idle' → next click does FETCH
+// 'fetched' → next click does DECODE
+// 'decoded' → next click does EXECUTE
+let cyclePhase = 'idle';
+let fetchAddr = 0;   // saved between phases
+let currentOpcode = 0;
+let currentOperand = 0;
+
+// ── Instruction Set ──
+const OPCODES = {
+  'HLT': 0, 'ADD': 100, 'SUB': 200, 'STA': 300,
+  'LDA': 500, 'BRA': 600, 'BRZ': 700, 'BRP': 800,
+  'INP': 901, 'OUT': 902
+};
+
+const OPCODE_NAMES = {
+  0: 'HLT', 1: 'ADD', 2: 'SUB', 3: 'STA',
+  5: 'LDA', 6: 'BRA', 7: 'BRZ', 8: 'BRP',
+  9: 'I/O'
+};
+
+// ── Sample Programs ──
+const SAMPLES = {
+  add: `// Add two numbers together
+    INP
+    STA first
+    INP
+    ADD first
+    OUT
+    HLT
+first DAT 0`,
+
+  countdown: `// Count down from input to 0
+      INP
+      STA num
+loop  OUT
+      SUB one
+      STA num
+      BRP loop
+      HLT
+num   DAT 0
+one   DAT 1`,
+
+  multiply: `// Multiply two numbers (a × b)
+      INP
+      STA a
+      INP
+      STA b
+loop  LDA b
+      BRZ done
+      LDA result
+      ADD a
+      STA result
+      LDA b
+      SUB one
+      STA b
+      BRA loop
+done  LDA result
+      OUT
+      HLT
+a      DAT 0
+b      DAT 0
+result DAT 0
+one    DAT 1`,
+
+  max: `// Find the larger of two numbers
+      INP
+      STA a
+      INP
+      STA b
+      SUB a
+      BRP bwin
+      LDA a
+      OUT
+      HLT
+bwin  LDA b
+      OUT
+      HLT
+a     DAT 0
+b     DAT 0`,
+
+  fibonacci: `// Output first N Fibonacci numbers
+      INP
+      STA n
+      LDA a
+      OUT
+      LDA n
+      SUB one
+      BRZ done
+      LDA b
+      OUT
+      LDA n
+      SUB one
+      SUB one
+      STA n
+loop  LDA n
+      BRZ done
+      LDA a
+      ADD b
+      STA temp
+      OUT
+      LDA b
+      STA a
+      LDA temp
+      STA b
+      LDA n
+      SUB one
+      STA n
+      BRA loop
+done  HLT
+a     DAT 0
+b     DAT 1
+n     DAT 0
+temp  DAT 0
+one   DAT 1`,
+
+  square: `// Square a number (n × n)
+      INP
+      STA n
+      STA count
+loop  LDA count
+      BRZ done
+      LDA result
+      ADD n
+      STA result
+      LDA count
+      SUB one
+      STA count
+      BRA loop
+done  LDA result
+      OUT
+      HLT
+n      DAT 0
+count  DAT 0
+result DAT 0
+one    DAT 1`
+};
+
+// ═══════════════════════════════════════════
+//  Assembler
+// ═══════════════════════════════════════════
+
+function assemble() {
+  reset();
+  const source = document.getElementById('editor').value;
+  const lines = source.split('\n');
+  const labels = {};
+  const instructions = [];
+  let errors = [];
+
+  // First pass: collect labels and strip comments
+  let addr = 0;
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i].replace(/\/\/.*$/, '').trim();
+    if (!line) continue;
+
+    const parts = line.split(/\s+/);
+    let label = null, mnemonic = null, operand = null;
+
+    if (parts[0] && !OPCODES.hasOwnProperty(parts[0].toUpperCase())) {
+      // Might be a label
+      if (parts.length >= 2 && (OPCODES.hasOwnProperty(parts[1].toUpperCase()) || parts[1].toUpperCase() === 'DAT')) {
+        label = parts[0];
+        mnemonic = parts[1].toUpperCase();
+        operand = parts[2] || null;
+      } else if (parts.length === 1 && !OPCODES.hasOwnProperty(parts[0].toUpperCase()) && parts[0].toUpperCase() !== 'DAT') {
+        errors.push(`Line ${i + 1}: Unknown instruction "${parts[0]}"`);
+        continue;
+      } else {
+        label = parts[0];
+        mnemonic = parts[1] ? parts[1].toUpperCase() : null;
+        operand = parts[2] || null;
+      }
+    } else {
+      mnemonic = parts[0].toUpperCase();
+      operand = parts[1] || null;
+    }
+
+    if (label) {
+      if (labels.hasOwnProperty(label)) {
+        errors.push(`Line ${i + 1}: Duplicate label "${label}"`);
+      }
+      labels[label] = addr;
+    }
+
+    if (mnemonic) {
+      instructions.push({ mnemonic, operand, line: i + 1, addr });
+      addr++;
+    }
+
+    if (addr > MEMORY_SIZE) {
+      errors.push(`Program too large — max ${MEMORY_SIZE} instructions`);
+      break;
+    }
+  }
+
+  if (errors.length > 0) {
+    setStatus('error', errors[0]);
+    log(`<span style="color:var(--red)">Assembly Error: ${errors[0]}</span>`);
+    return;
+  }
+
+  // Second pass: resolve labels and generate machine code
+  for (const inst of instructions) {
+    let code = 0;
+
+    if (inst.mnemonic === 'DAT') {
+      code = inst.operand ? parseInt(inst.operand) : 0;
+      if (isNaN(code)) {
+        // operand might be a label
+        if (labels.hasOwnProperty(inst.operand)) {
+          code = labels[inst.operand];
+        } else {
+          errors.push(`Line ${inst.line}: Invalid DAT value "${inst.operand}"`);
+          continue;
+        }
+      }
+    } else if (inst.mnemonic === 'INP') {
+      code = 901;
+    } else if (inst.mnemonic === 'OUT') {
+      code = 902;
+    } else if (inst.mnemonic === 'HLT') {
+      code = 0;
+    } else if (OPCODES.hasOwnProperty(inst.mnemonic)) {
+      let address = 0;
+      if (inst.operand) {
+        if (labels.hasOwnProperty(inst.operand)) {
+          address = labels[inst.operand];
+        } else {
+          address = parseInt(inst.operand);
+          if (isNaN(address)) {
+            errors.push(`Line ${inst.line}: Unknown label "${inst.operand}"`);
+            continue;
+          }
+        }
+      }
+      code = OPCODES[inst.mnemonic] + address;
+    } else {
+      errors.push(`Line ${inst.line}: Unknown mnemonic "${inst.mnemonic}"`);
+      continue;
+    }
+
+    memory[inst.addr] = code;
+  }
+
+  if (errors.length > 0) {
+    setStatus('error', errors[0]);
+    log(`<span style="color:var(--red)">Assembly Error: ${errors[0]}</span>`);
+    return;
+  }
+
+  assembledLength = instructions.length;
+  halted = false;
+  cyclePhase = 'idle';
+  updateDisplay();
+  setStatus('ready', `Assembled ${instructions.length} instructions — ready to run`);
+  log(`<span style="color:var(--green)">Assembled ${instructions.length} instructions</span>`);
+  explain('✅', `Your program has been assembled into <strong>${instructions.length} instructions</strong> and loaded into memory (the mailboxes). The Program Counter (PC) is set to <strong>00</strong> — that's where execution will begin. Press <strong>Step: Fetch</strong> to begin.`);
+
+  document.getElementById('btnStep').disabled = false;
+  document.getElementById('btnStep').textContent = 'Step: Fetch';
+  document.getElementById('btnRun').disabled = false;
+}
+
+// ═══════════════════════════════════════════
+//  Execution Engine
+// ═══════════════════════════════════════════
+
+// ═══════════════════════════════════════════
+//  Plain-English Explanation Box
+// ═══════════════════════════════════════════
+
+function explain(icon, html) {
+  document.getElementById('explainIcon').textContent = icon;
+  document.getElementById('explainText').innerHTML = html;
+}
+
+// ═══════════════════════════════════════════
+//  Three separate phase functions
+// ═══════════════════════════════════════════
+
+function doFetch() {
+  clearHighlights();
+  setFDE('fetch');
+  highlightRegister('regPC');
+  fetchAddr = pc;
+  ir = memory[pc];
+  highlightCell(pc, 'pc-here');
+  document.getElementById('irValue').textContent = String(ir).padStart(3, '0');
+  document.getElementById('pcValue').textContent = String(pc).padStart(2, '0');
+  explain('📬', `<strong>FETCH:</strong> The CPU looks at the Program Counter (PC = <strong>${pc}</strong>) to find the next instruction. It goes to mailbox <strong>${pc}</strong> in memory and picks up the value <strong>${String(ir).padStart(3,'0')}</strong>. This gets copied into the Instruction Register (IR).`);
+  updateDisplay();
+}
+
+function doDecode() {
+  setFDE('decode');
+  highlightRegister('regIR');
+  currentOpcode = Math.floor(ir / 100);
+  currentOperand = ir % 100;
+  document.getElementById('irValue').textContent = String(ir).padStart(3, '0');
+  document.getElementById('irDecoded').textContent = decodeInstruction(ir);
+
+  let decodeMsg = '';
+  if (ir === 0) {
+    decodeMsg = `The value <strong>000</strong> means <strong>HALT</strong> — stop the program.`;
+  } else if (ir === 901) {
+    decodeMsg = `The value <strong>901</strong> means <strong>INP</strong> — ask the user to type a number.`;
+  } else if (ir === 902) {
+    decodeMsg = `The value <strong>902</strong> means <strong>OUT</strong> — print the current value of the Accumulator.`;
+  } else {
+    const names = {1:'ADD',2:'SUB',3:'STA',5:'LDA',6:'BRA',7:'BRZ',8:'BRP'};
+    const firstName = names[currentOpcode] || '???';
+    decodeMsg = `The first digit of <strong>${String(ir).padStart(3,'0')}</strong> is <strong>${currentOpcode}</strong> → that means <strong>${firstName}</strong>. The last two digits are <strong>${String(currentOperand).padStart(2,'0')}</strong> → that's the mailbox address to work with.`;
+  }
+  explain('🔍', `<strong>DECODE:</strong> The CPU reads the instruction from the IR and figures out what it means. ${decodeMsg}`);
+  updateDisplay();
+}
+
+async function doExecute() {
+  setFDE('execute');
+  pc++;
+  stepCounter++;
+  const opcode = currentOpcode;
+  const operand = currentOperand;
+
+  switch (opcode) {
+    case 0: // HLT
+      halted = true;
+      explain('🛑', `<strong>EXECUTE — HLT:</strong> The program has finished. The CPU stops running. All values are still in memory and the Accumulator holds <strong>${acc}</strong>.`);
+      setStatus('halted', 'Program halted');
+      log(`<span class="step-num">[${stepCounter}]</span> <span class="op">HLT</span>`);
+      break;
+
+    case 1: { // ADD
+      highlightCell(operand, 'accessed');
+      highlightRegister('regACC');
+      const addVal = memory[operand];
+      const accBeforeAdd = acc;
+      acc += addVal;
+      negFlag = acc < 0;
+      if (acc > MAX_VAL) acc -= 1000;
+      if (acc < MIN_VAL) acc += 1000;
+      explain('➕', `<strong>EXECUTE — ADD:</strong> The CPU reads the value from mailbox <strong>${operand}</strong>, which contains <strong>${addVal}</strong>. It adds that to the Accumulator: <strong>${accBeforeAdd} + ${addVal} = ${acc}</strong>. The Accumulator now holds <strong>${acc}</strong>.`);
+      log(`<span class="step-num">[${stepCounter}]</span> <span class="op">ADD</span> <span class="detail">[${operand}] (${addVal}) → ACC = ${acc}</span>`);
+      break;
+    }
+
+    case 2: { // SUB
+      highlightCell(operand, 'accessed');
+      highlightRegister('regACC');
+      const subVal = memory[operand];
+      const accBeforeSub = acc;
+      acc -= subVal;
+      negFlag = acc < 0;
+      if (acc > MAX_VAL) acc -= 1000;
+      if (acc < MIN_VAL) acc += 1000;
+      explain('➖', `<strong>EXECUTE — SUB:</strong> The CPU reads the value from mailbox <strong>${operand}</strong>, which contains <strong>${subVal}</strong>. It subtracts it from the Accumulator: <strong>${accBeforeSub} − ${subVal} = ${acc}</strong>. The Accumulator now holds <strong>${acc}</strong>${acc < 0 ? ' (negative — the negative flag is set)' : ''}.`);
+      log(`<span class="step-num">[${stepCounter}]</span> <span class="op">SUB</span> <span class="detail">[${operand}] (${subVal}) → ACC = ${acc}</span>`);
+      break;
+    }
+
+    case 3: { // STA
+      const staVal = acc;
+      memory[operand] = acc;
+      highlightCell(operand, 'modified');
+      explain('💾', `<strong>EXECUTE — STA:</strong> The CPU takes the current value from the Accumulator (<strong>${staVal}</strong>) and saves (stores) it into mailbox <strong>${operand}</strong>. The Accumulator still holds <strong>${staVal}</strong> — STA just makes a copy.`);
+      log(`<span class="step-num">[${stepCounter}]</span> <span class="op">STA</span> <span class="detail">ACC (${staVal}) → [${operand}]</span>`);
+      break;
+    }
+
+    case 5: { // LDA
+      highlightCell(operand, 'accessed');
+      highlightRegister('regACC');
+      const ldaVal = memory[operand];
+      acc = ldaVal;
+      negFlag = acc < 0;
+      explain('📥', `<strong>EXECUTE — LDA:</strong> The CPU reads the value from mailbox <strong>${operand}</strong>, which contains <strong>${ldaVal}</strong>, and loads it into the Accumulator. Whatever was in the Accumulator before is replaced. ACC is now <strong>${acc}</strong>.`);
+      log(`<span class="step-num">[${stepCounter}]</span> <span class="op">LDA</span> <span class="detail">[${operand}] (${ldaVal}) → ACC</span>`);
+      break;
+    }
+
+    case 6: // BRA
+      pc = operand;
+      explain('🔀', `<strong>EXECUTE — BRA (Branch Always):</strong> Instead of going to the next instruction in order, the CPU jumps to mailbox <strong>${operand}</strong>. This is like a "go to" — the Program Counter is now set to <strong>${operand}</strong>.`);
+      log(`<span class="step-num">[${stepCounter}]</span> <span class="op">BRA</span> <span class="detail">→ address ${operand}</span>`);
+      break;
+
+    case 7: // BRZ
+      if (acc === 0) {
+        pc = operand;
+        explain('🔀', `<strong>EXECUTE — BRZ (Branch if Zero):</strong> The CPU checks the Accumulator — it's <strong>0</strong>, so the condition is true. The CPU jumps to mailbox <strong>${operand}</strong>. This is how loops end and decisions are made.`);
+        log(`<span class="step-num">[${stepCounter}]</span> <span class="op">BRZ</span> <span class="detail">ACC=0 → jump to ${operand}</span>`);
+      } else {
+        explain('➡️', `<strong>EXECUTE — BRZ (Branch if Zero):</strong> The CPU checks the Accumulator — it's <strong>${acc}</strong>, which is not zero. So no jump happens. The CPU just continues to the next instruction.`);
+        log(`<span class="step-num">[${stepCounter}]</span> <span class="op">BRZ</span> <span class="detail">ACC=${acc} → no jump</span>`);
+      }
+      break;
+
+    case 8: // BRP
+      if (!negFlag) {
+        pc = operand;
+        explain('🔀', `<strong>EXECUTE — BRP (Branch if Positive):</strong> The CPU checks whether the Accumulator is zero or positive — it's <strong>${acc}</strong>, so yes. The CPU jumps to mailbox <strong>${operand}</strong>.`);
+        log(`<span class="step-num">[${stepCounter}]</span> <span class="op">BRP</span> <span class="detail">ACC≥0 → jump to ${operand}</span>`);
+      } else {
+        explain('➡️', `<strong>EXECUTE — BRP (Branch if Positive):</strong> The CPU checks whether the Accumulator is zero or positive — it's <strong>${acc}</strong> (negative), so the condition is false. No jump. The CPU continues to the next instruction.`);
+        log(`<span class="step-num">[${stepCounter}]</span> <span class="op">BRP</span> <span class="detail">ACC<0 → no jump</span>`);
+      }
+      break;
+
+    case 9: // I/O
+      if (ir === 901) { // INP
+        highlightRegister('regACC');
+        explain('⌨️', `<strong>EXECUTE — INP:</strong> The program is asking you to type in a number. Whatever you enter will be loaded directly into the Accumulator.`);
+        const val = await getInput();
+        if (val === null) { halted = true; break; }
+        acc = val;
+        negFlag = acc < 0;
+        explain('⌨️', `<strong>EXECUTE — INP:</strong> You entered <strong>${val}</strong>. That value is now in the Accumulator.`);
+        log(`<span class="step-num">[${stepCounter}]</span> <span class="op">INP</span> <span class="detail">→ ACC = ${acc}</span>`);
+      } else if (ir === 902) { // OUT
+        addOutput(acc);
+        explain('🖨️', `<strong>EXECUTE — OUT:</strong> The CPU prints the current value of the Accumulator: <strong>${acc}</strong>. You can see it appear in the Output panel. The Accumulator is not changed.`);
+        log(`<span class="step-num">[${stepCounter}]</span> <span class="op">OUT</span> <span class="detail">ACC = ${acc}</span>`);
+      }
+      break;
+
+    default:
+      halted = true;
+      explain('❌', `<strong>ERROR:</strong> The CPU encountered an unrecognised instruction code (<strong>${ir}</strong>) at mailbox <strong>${fetchAddr}</strong>. The program has been stopped.`);
+      setStatus('error', `Unknown opcode: ${opcode} at address ${fetchAddr}`);
+      log(`<span style="color:var(--red)">[${stepCounter}] ERROR: Unknown opcode ${opcode}</span>`);
+  }
+
+  updateDisplay();
+
+  if (halted) {
+    cyclePhase = 'idle';
+    document.getElementById('btnStep').disabled = true;
+    document.getElementById('btnRun').disabled = true;
+    document.getElementById('btnPause').disabled = true;
+    clearFDE();
+  }
+}
+
+// ── Step (one phase at a time) ──
+
+async function step() {
+  if (halted) return;
+
+  if (cyclePhase === 'idle') {
+    doFetch();
+    cyclePhase = 'fetched';
+    setStatus('ready', 'Fetched — press Step to Decode');
+    updateStepLabel();
+  } else if (cyclePhase === 'fetched') {
+    doDecode();
+    cyclePhase = 'decoded';
+    setStatus('ready', 'Decoded — press Step to Execute');
+    updateStepLabel();
+  } else if (cyclePhase === 'decoded') {
+    await doExecute();
+    cyclePhase = 'idle';
+    if (!halted) {
+      setStatus('ready', 'Executed — press Step to Fetch next instruction');
+      updateStepLabel();
+    }
+  }
+}
+
+function updateStepLabel() {
+  const labels = { idle: 'Step: Fetch', fetched: 'Step: Decode', decoded: 'Step: Execute' };
+  document.getElementById('btnStep').textContent = labels[cyclePhase] || 'Step';
+}
+
+// ── Run (full cycles automatically, with delays) ──
+
+async function run() {
+  if (halted || running) return;
+  running = true;
+  // If mid-cycle, finish the current cycle first cleanly
+  cyclePhase = 'idle';
+  document.getElementById('btnRun').disabled = true;
+  document.getElementById('btnPause').disabled = false;
+  document.getElementById('btnStep').disabled = true;
+  setStatus('running', 'Running...');
+
+  while (running && !halted) {
+    doFetch();
+    await delay(getDelay() * 0.3);
+    if (!running) break;
+    doDecode();
+    await delay(getDelay() * 0.3);
+    if (!running) break;
+    await doExecute();
+    await delay(getDelay() * 0.4);
+    if (stepCounter > 10000) {
+      halted = true;
+      setStatus('error', 'Execution limit reached (possible infinite loop)');
+      log(`<span style="color:var(--red)">Stopped: exceeded 10,000 steps</span>`);
+      break;
+    }
+  }
+
+  running = false;
+  if (!halted) {
+    document.getElementById('btnRun').disabled = false;
+    document.getElementById('btnStep').disabled = false;
+    document.getElementById('btnPause').disabled = true;
+    cyclePhase = 'idle';
+    updateStepLabel();
+    setStatus('ready', 'Paused — press Step or Run');
+  }
+}
+
+function pause() {
+  running = false;
+  document.getElementById('btnPause').disabled = true;
+  document.getElementById('btnRun').disabled = false;
+  document.getElementById('btnStep').disabled = false;
+  cyclePhase = 'idle';
+  updateStepLabel();
+}
+
+function reset() {
+  running = false;
+  halted = true;
+  memory.fill(0);
+  acc = 0;
+  pc = 0;
+  ir = 0;
+  negFlag = false;
+  stepCounter = 0;
+  assembledLength = 0;
+  inputQueue = [];
+  cyclePhase = 'idle';
+
+  document.getElementById('outputDisplay').innerHTML = '';
+  document.getElementById('logContent').innerHTML = '';
+  document.getElementById('btnStep').disabled = true;
+  document.getElementById('btnStep').textContent = 'Step: Fetch';
+  document.getElementById('btnRun').disabled = true;
+  document.getElementById('btnPause').disabled = true;
+
+  clearHighlights();
+  clearFDE();
+  updateDisplay();
+  setStatus('ready', 'Ready — write code and press Assemble');
+  explain('💡', `Press <strong>Assemble</strong> to load your program into memory, then use <strong>Step</strong> to run it one instruction at a time.`);
+}
+
+// ═══════════════════════════════════════════
+//  Input Handling
+// ═══════════════════════════════════════════
+
+async function getInput() {
+  // Try the input queue first
+  const queueField = document.getElementById('inputQueue');
+  const queueText = queueField.value.trim();
+
+  if (queueText) {
+    const parts = queueText.split(/[,\s]+/).filter(s => s.length > 0);
+    if (parts.length > 0) {
+      const val = parseInt(parts.shift());
+      queueField.value = parts.join(', ');
+      if (!isNaN(val) && val >= MIN_VAL && val <= MAX_VAL) return val;
+    }
+  }
+
+  // Show modal
+  return new Promise((resolve) => {
+    const modal = document.getElementById('inputModal');
+    const input = document.getElementById('modalInput');
+    modal.classList.add('show');
+    input.value = '';
+    input.focus();
+    inputResolve = resolve;
+  });
+}
+
+function submitInput() {
+  const input = document.getElementById('modalInput');
+  let val = parseInt(input.value);
+  if (isNaN(val)) val = 0;
+  val = Math.max(MIN_VAL, Math.min(MAX_VAL, val));
+  document.getElementById('inputModal').classList.remove('show');
+  if (inputResolve) {
+    inputResolve(val);
+    inputResolve = null;
+  }
+}
+
+document.getElementById('modalInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') submitInput();
+});
+
+// ═══════════════════════════════════════════
+//  Display
+// ═══════════════════════════════════════════
+
+function buildMemoryGrid() {
+  const grid = document.getElementById('memoryGrid');
+  grid.innerHTML = '';
+  for (let i = 0; i < MEMORY_SIZE; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'mem-cell';
+    cell.id = `mem-${i}`;
+    cell.innerHTML = `<span class="addr">${String(i).padStart(2, '0')}</span><span class="val">000</span>`;
+    cell.addEventListener('mouseenter', (e) => showTooltip(e, i));
+    cell.addEventListener('mouseleave', hideTooltip);
+    grid.appendChild(cell);
+  }
+}
+
+function updateDisplay() {
+  // Registers
+  document.getElementById('pcValue').textContent = String(pc).padStart(2, '0');
+  document.getElementById('irValue').textContent = String(Math.abs(ir)).padStart(3, '0');
+  document.getElementById('accValue').textContent = (acc < 0 ? '-' : '') + String(Math.abs(acc)).padStart(3, '0');
+  document.getElementById('irDecoded').textContent = decodeInstruction(ir);
+  document.getElementById('accDecoded').textContent = negFlag ? 'negative' : '';
+  document.getElementById('pcDecoded').textContent = '';
+  document.getElementById('stepCount').textContent = `Steps: ${stepCounter}`;
+
+  // Memory cells
+  for (let i = 0; i < MEMORY_SIZE; i++) {
+    const cell = document.getElementById(`mem-${i}`);
+    const val = memory[i];
+    cell.querySelector('.val').textContent = (val < 0 ? '-' : '') + String(Math.abs(val)).padStart(3, '0');
+
+    // Mark cells that have code
+    if (i < assembledLength && val !== 0) {
+      cell.classList.add('has-instruction');
+    } else {
+      cell.classList.remove('has-instruction');
+    }
+
+    // Highlight PC position
+    if (i === pc && !halted) {
+      cell.classList.add('pc-here');
+    }
+  }
+}
+
+function decodeInstruction(code) {
+  if (code === 0) return 'HLT';
+  if (code === 901) return 'INP';
+  if (code === 902) return 'OUT';
+  const op = Math.floor(code / 100);
+  const addr = code % 100;
+  const name = OPCODE_NAMES[op] || '???';
+  return `${name} ${String(addr).padStart(2, '0')}`;
+}
+
+function highlightRegister(id) {
+  document.getElementById(id).classList.add('active');
+}
+
+function highlightCell(addr, cls) {
+  const cell = document.getElementById(`mem-${addr}`);
+  if (cell) cell.classList.add(cls);
+}
+
+function clearHighlights() {
+  document.querySelectorAll('.register-box').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.mem-cell').forEach(el => {
+    el.classList.remove('pc-here', 'accessed', 'modified');
+  });
+  document.querySelectorAll('.arrow-flow').forEach(el => el.classList.remove('active'));
+}
+
+function setFDE(phase) {
+  clearFDE();
+  if (phase === 'fetch') document.getElementById('fdeFetch').classList.add('active-fetch');
+  if (phase === 'decode') document.getElementById('fdeDecode').classList.add('active-decode');
+  if (phase === 'execute') document.getElementById('fdeExecute').classList.add('active-execute');
+}
+
+function clearFDE() {
+  document.getElementById('fdeFetch').classList.remove('active-fetch');
+  document.getElementById('fdeDecode').classList.remove('active-decode');
+  document.getElementById('fdeExecute').classList.remove('active-execute');
+}
+
+function setStatus(type, text) {
+  const dot = document.getElementById('statusDot');
+  dot.className = 'status-dot ' + type;
+  document.getElementById('statusText').textContent = text;
+}
+
+function addOutput(val) {
+  const display = document.getElementById('outputDisplay');
+  const span = document.createElement('div');
+  span.className = 'output-val';
+  span.textContent = `→ ${val}`;
+  display.appendChild(span);
+  display.scrollTop = display.scrollHeight;
+}
+
+function log(html) {
+  const el = document.getElementById('logContent');
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = html;
+  el.appendChild(entry);
+  el.scrollTop = el.scrollHeight;
+}
+
+function showTooltip(e, addr) {
+  const tip = document.getElementById('tooltip');
+  const val = memory[addr];
+  const decoded = decodeInstruction(val);
+  tip.innerHTML = `<strong>Address ${String(addr).padStart(2, '0')}</strong><br>Value: ${val}<br>As instruction: ${decoded}`;
+  tip.style.left = (e.clientX + 12) + 'px';
+  tip.style.top = (e.clientY - 10) + 'px';
+  tip.style.display = 'block';
+}
+
+function hideTooltip() {
+  document.getElementById('tooltip').style.display = 'none';
+}
+
+// ── Speed ──
+// Slider: 1 = slowest (12s per cycle), 100 = fastest (50ms per cycle)
+// Uses exponential scale so low end is very slow and usable for learning
+function getDelay() {
+  const val = parseInt(document.getElementById('speedSlider').value);
+  // Exponential: val=1 → ~12000ms, val=50 → ~800ms, val=100 → 50ms
+  const ms = Math.round(12000 * Math.pow(0.05 / 12000, (val - 1) / 99));
+  return ms;
+}
+
+function formatDelay(ms) {
+  if (ms >= 1000) return (ms / 1000).toFixed(1).replace(/\.0$/, '') + 's';
+  return ms + 'ms';
+}
+
+document.getElementById('speedSlider').addEventListener('input', function() {
+  document.getElementById('speedLabel').textContent = formatDelay(getDelay());
+});
+
+function delay(ms) {
+  return new Promise(r => setTimeout(r, ms));
+}
+
+// ── Samples ──
+function loadSample(name) {
+  if (!name) return;
+  document.getElementById('editor').value = SAMPLES[name] || '';
+  reset();
+}
+
+// ── Reference Panel ──
+function toggleRef() {
+  document.getElementById('refPanel').classList.toggle('show');
+}
+
+document.addEventListener('click', (e) => {
+  const panel = document.getElementById('refPanel');
+  const toggle = document.querySelector('.ref-toggle');
+  if (!panel.contains(e.target) && !toggle.contains(e.target)) {
+    panel.classList.remove('show');
+  }
+});
+
+// ── Keyboard shortcuts ──
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+  if (e.key === 'F5' || (e.key === 'Enter' && e.ctrlKey)) { e.preventDefault(); assemble(); }
+  if (e.key === 'F6' || e.key === 's') { e.preventDefault(); step(); }
+  if (e.key === 'F7' || e.key === 'r') { e.preventDefault(); run(); }
+  if (e.key === 'Escape') { e.preventDefault(); pause(); }
+});
+
+// ── Init ──
+buildMemoryGrid();
+updateDisplay();
+setStatus('ready', 'Ready — write code and press Assemble');
+document.getElementById('speedLabel').textContent = formatDelay(getDelay());
+</script>
+</body>
+</html>
